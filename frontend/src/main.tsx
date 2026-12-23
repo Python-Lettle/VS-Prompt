@@ -3,6 +3,7 @@ import { HashRouter, useNavigate, useLocation } from 'react-router-dom'
 import { useEffect, useState, lazy, Suspense, useRef } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import {
+  RefreshCw,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -257,6 +258,20 @@ function Workspace({
                 }
               />
             )}
+            {!full && (
+              <>
+                <Btn
+                  icon={RefreshCw}
+                  title="同步共享对话"
+                  click={() => set({ popup: '同步共享对话' })}
+                />
+                <Btn
+                  icon={GitBranch}
+                  title="管理所有分支"
+                  click={() => set({ popup: '管理所有分支' })}
+                />
+              </>
+            )}
             <Btn
               title="导出会话"
               icon={Download}
@@ -270,7 +285,7 @@ function Workspace({
           </div>
           {view === 'graph' ? (
             <Suspense fallback="正在生成图谱…">
-              <Graph key={c.id} c={c} />
+              <Graph key={c.id + ':' + get().graphVersion} c={c} />
             </Suspense>
           ) : book ? (
             <Book key={c.id + c.active + view} c={c} active={active} onActive={onActive} />

@@ -28,7 +28,6 @@ import {
   changeTab,
   selectBranch,
   branch,
-  deleteBranch,
   save,
   toast,
   current,
@@ -139,7 +138,7 @@ export function Editor({ c }: { c: Doc }) {
                   if (name) save(c, { branches: { ...c.branches, [c.active]: { ...b, name } } })
                 },
               ],
-              ['删除分支', () => deleteBranch(c)],
+              ['管理所有分支', () => set({ popup: '管理所有分支' })],
               ['查看图谱', () => changeTab({ view: 'graph' })],
             ])
           }

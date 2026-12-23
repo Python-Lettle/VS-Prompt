@@ -256,3 +256,15 @@ def test_pasted_link(client, monkeypatch, template):
     factory = httpx.AsyncClient
     monkeypatch.setattr(share.httpx, "AsyncClient", lambda **kwargs: factory(transport=httpx.MockTransport(respond), **kwargs))
     assert client.post("/api/import/share", json={"url": template.format(url)}).status_code == 200
+
+
+def test_sync_metadata(client):
+    doc = client.get("/api/state").json()["docs"][0]
+    doc["share"] = {"url": "https://chatgpt.com/share/abc123", "count": 4, "digest": "a"*64}
+    doc["branches"]["main"]["note"] = "一个备注"
+    assert client.put("/api/conversation", json=doc).status_code == 200
+    saved = client.get("/api/state").json()["docs"][0]
+    assert saved["share"] == doc["share"]
+    assert saved["branches"]["main"]["note"] == "一个备注"
+    saved["share"]["url"] = "https://example.org/share/abc123"
+    assert client.put("/api/conversation", json=saved).status_code == 422

@@ -10,7 +10,6 @@ import {
   message,
   route,
   fork,
-  prune,
 } from './domain'
 
 export function read<T>(key: string, value: T): T {
@@ -63,9 +62,11 @@ type State = typeof prefs & {
   jump?: { mid: string; block?: string }
   preview?: Preview
   query: string
+  graphVersion: number
   full: boolean
 }
 export const useApp = create<State>(() => ({
+  graphVersion: 0,
   ...prefs,
   ...read('prefs', {}),
   docs: [],
@@ -289,15 +290,6 @@ export function branch(c: Doc, parent: string | null, r?: Ref, draft = '') {
   if (draft) input(next, { draft })
   openDoc(next, next.active, 'chat', parent || undefined)
 }
-export function deleteBranch(c: Doc) {
-  if (c.active === 'main' || get().busy) return toast('主分支或生成中无法删除')
-  if (!confirm('删除该分支及其独有的消息？')) return
-  const next = prune(c, c.active)
-  input(next, { pinned: data(c).pinned.filter((id) => next.messages[id]) })
-  save(c, next)
-  closeTab(get().idx)
-  openDoc(next)
-}
 export type Input = { draft: string; refs: Ref[]; pinned: string[]; disabled: string[] }
 const empty: Input = { draft: '', refs: [], pinned: [], disabled: [] }
 const key = (c: Doc) => c.id + ':' + c.active
@@ -480,4 +472,94 @@ export function readBranch(c: Doc, branch: string, mid?: string, block?: string)
   next[dest] = { ...next[dest], id: c.id, branch, view: 'book' }
   write('previousBook:' + c.id, c.active)
   set({ tabs: next, idx: dest, jump: mid ? { mid, block } : undefined })
+}
+
+// Structural changes become visible only after SQLite accepts the revision.
+export function commitStructure(before: Doc, next: Doc, promote?: string) {
+  return enqueue(async () => {
+    const original = doc(before.id)
+    if (
+      !original ||
+      original.messages !== before.messages ||
+      original.branches !== before.branches ||
+      original.marks !== before.marks ||
+      get().busy?.id === before.id
+    )
+      throw Error('会话已变化或正在生成，请稍后重试')
+    const updated = {
+      ...original,
+      messages: next.messages,
+      branches: next.branches,
+      marks: next.marks,
+      share: next.share,
+      active: next.active,
+      folds: next.folds,
+    }
+    const { rev } = await (
+      await api(
+        'conversation',
+        { ...updated, rev: revisions.get(before.id) ?? original.rev },
+        'PUT',
+      )
+    ).json()
+    revisions.set(before.id, rev)
+    const { tabs, idx, docs, graphVersion } = get()
+    const swap = (id: string) =>
+      promote ? (id === 'main' ? promote : id === promote ? 'main' : id) : id
+    const inputState = { ...useInput.getState() }
+    const existing = useInput.getState()
+    const prefix = before.id + ':'
+    for (const id of Object.keys(before.branches)) {
+      const target = prefix + swap(id)
+      const old = existing[prefix + id]
+      if (!next.branches[swap(id)] || !old) delete inputState[target]
+      else {
+        const refs = old.refs.filter((r) => updated.messages[r.source])
+        const disabled = old.disabled.filter((k) => !k.startsWith('ref-'))
+        refs.forEach((r, i) => {
+          if (old.disabled.includes('ref-' + old.refs.indexOf(r))) disabled.push('ref-' + i)
+        })
+        inputState[target] = {
+          ...old,
+          pinned: old.pinned.filter((mid) => updated.messages[mid]),
+          refs,
+          disabled,
+        }
+      }
+    }
+    useInput.setState(inputState, true)
+    write('input', inputState)
+    if (promote) {
+      const base = 'position' + before.id
+      const entries = Object.keys(localStorage)
+        .filter((k) =>
+          [base + 'main', base + promote].some(
+            (start) => k === start || k === start + 'false' || k.startsWith(start + ':turn:'),
+          ),
+        )
+        .map((k) => [k, localStorage.getItem(k)!])
+      for (const [k] of entries) localStorage.removeItem(k)
+      for (const [k, v] of entries) {
+        const id = k.startsWith(base + 'main') ? 'main' : promote
+        localStorage.setItem(base + swap(id) + k.slice(base.length + id.length), v)
+      }
+      const prev = read('previousBook:' + before.id, '')
+      if (prev) write('previousBook:' + before.id, swap(prev))
+    }
+    const mapped = tabs.map((t) => (t.id === before.id ? { ...t, branch: swap(t.branch) } : t))
+    const selected = mapped[idx]
+    const remaining = mapped.filter((t) => t.id !== before.id || updated.branches[t.branch])
+    let activeIndex = remaining.indexOf(selected)
+    if (activeIndex < 0) {
+      activeIndex = remaining.findIndex((t) => t.id === before.id && t.branch === 'main')
+      if (activeIndex < 0) activeIndex = remaining.push({ ...selected, branch: 'main' }) - 1
+    }
+    set({
+      docs: docs.map((d) => (d.id === before.id ? { ...updated, rev } : d)),
+      tabs: remaining,
+      idx: activeIndex,
+      graphVersion: graphVersion + 1,
+      jump: undefined,
+    })
+  })
 }

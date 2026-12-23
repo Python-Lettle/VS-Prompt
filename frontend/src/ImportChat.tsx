@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api, createDoc, get } from './store'
 import { convert, importUrl, parseSource } from './transcript'
-import type { Doc } from './domain'
+import { source, publicLink } from './snapshot'
+import { path, type Doc } from './domain'
 
 export function ImportChat({ workspace }: { workspace?: string }) {
   const [space, choose] = useState(workspace || get().lib.spaces[0]?.id)
@@ -35,8 +36,12 @@ export function ImportChat({ workspace }: { workspace?: string }) {
           ? [await (await api('import/share', { url })).json()]
           : parseSource(text)
       if (!items.length) throw Error('没有找到会话')
+      if (url) {
+        const imported = convert(items[0], space)
+        imported.share = await source(publicLink(url), path(imported))
+        show(imported)
+      } else pick(items, 0)
       list(items)
-      pick(items, 0)
     } catch (e) {
       fail(e instanceof Error ? e.message : String(e))
     } finally {

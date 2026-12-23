@@ -1734,3 +1734,25 @@ footer {
 .mapViewport:active {
   cursor: grabbing;
 }
+.branchManager select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.branchManager .row {
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.branchManager small {
+  color: var(--sub);
+}
+.branchManager button.danger {
+  color: #e57968;
+}
+.branchManager textarea {
+  resize: vertical;
+}
+.branchManager hr {
+  border-color: var(--line);
+}

@@ -230,6 +230,7 @@ export default function Graph({ c }: { c: Doc }) {
         onNodeDoubleClick={(_, n) => !editing && go(n.id)}
         onNodeContextMenu={(e, n) =>
           menu(e, [
+            ['编辑消息与分支', () => set({ popup: '管理所有分支', jump: { mid: n.id } })],
             ['修改上级', () => start(n.id)],
             ['进入对话', () => go(n.id)],
             ['创建分支', () => branch(c, n.id)],

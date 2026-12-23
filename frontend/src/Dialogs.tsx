@@ -1,3 +1,5 @@
+import { ShareSync } from './ShareSync'
+import { BranchManager } from './BranchManager'
 import { ImportChat } from './ImportChat'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useState } from 'react'
@@ -229,7 +231,11 @@ export default function Dialogs({ c }: { c?: Doc }) {
             <Dialog.Title className="grow">{popup}</Dialog.Title>
             <Btn icon={X} title="关闭弹窗" click={() => set({ popup: '' })} />
           </div>
-          {popup === '导入对话' ? (
+          {popup === '同步共享对话' && c ? (
+            <ShareSync c={c} />
+          ) : popup === '管理所有分支' && c ? (
+            <BranchManager c={c} />
+          ) : popup === '导入对话' ? (
             <ImportChat workspace={c?.workspace} />
           ) : popup === '模型设置' ? (
             <Models />

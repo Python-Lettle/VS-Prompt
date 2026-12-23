@@ -37,7 +37,14 @@ class Message(BaseModel):
     star: bool = False
 
 
+class ShareSource(BaseModel):
+    url: str = Field(pattern=r"^https://chatgpt\.com/share/[A-Za-z0-9_-]{6,100}$")
+    count: int = Field(ge=2)
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class Branch(BaseModel):
+    note: str = ""
     name: str
     head: str | None = None
     anchor: Reference | None = None
@@ -50,6 +57,7 @@ class Mark(Reference):
 
 
 class Conversation(BaseModel):
+    share: ShareSource | None = None
     id: str = Field(default_factory=uid)
     title: str
     workspace: str

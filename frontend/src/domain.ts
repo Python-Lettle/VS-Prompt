@@ -20,8 +20,9 @@ export type Message = {
   refs: Ref[]
   star: boolean
 }
-export type Branch = { name: string; head: string | null; anchor: Ref | null }
+export type Branch = { note?: string; name: string; head: string | null; anchor: Ref | null }
 export type Doc = {
+  share?: { url: string; count: number; digest: string } | null
   id: string
   title: string
   workspace: string
